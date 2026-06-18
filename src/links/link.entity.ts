@@ -26,17 +26,17 @@ export class Link {
   @Column()
   originalUrl: string;
 
-  @Column({ nullable: true })
-  title: string;
+  @Column({ type: 'varchar', nullable: true })
+  title: string | null;
 
-  @Column({ nullable: true })
-  passwordHash: string;
+  @Column({ type: 'varchar', nullable: true })
+  passwordHash: string | null;
 
   @Column({ type: 'timestamptz', nullable: true })
-  expiresAt: Date;
+  expiresAt: Date | null;
 
   @Column({ type: 'int', nullable: true })
-  clickLimit: number;
+  clickLimit: number | null;
 
   @Column({ default: true })
   isActive: boolean;
