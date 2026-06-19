@@ -1,7 +1,7 @@
 import { Controller, Get, Inject } from '@nestjs/common';
 import Redis from 'ioredis';
 import { DataSource } from 'typeorm';
-import { REDIS_CLIENT } from './redis/redis.module';
+import { REDIS_CLIENT } from './redis/redis.constants';
 
 @Controller('health')
 export class HealthController {

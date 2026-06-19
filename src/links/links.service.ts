@@ -8,6 +8,7 @@ import { Repository } from 'typeorm';
 import { Link } from './link.entity';
 import { CreateLinkDto } from './dto/create-link.dto';
 import { UpdateLinkDto } from './dto/update-link.dto';
+import { RedisService } from '../redis/redis.service';
 import { generateSlug } from './utils/generate-slug';
 
 @Injectable()
@@ -15,6 +16,7 @@ export class LinksService {
   constructor(
     @InjectRepository(Link)
     private linkRepo: Repository<Link>,
+    private redisService: RedisService,
   ) {}
 
   async create(userId: string, dto: CreateLinkDto): Promise<Link> {
@@ -41,7 +43,12 @@ export class LinksService {
       clickLimit: dto.clickLimit || null,
     });
 
-    return this.linkRepo.save(link);
+    const saved = await this.linkRepo.save(link);
+
+    // Cache slug → URL in Redis
+    await this.redisService.cacheSlug(saved.slug, saved.originalUrl);
+
+    return saved;
   }
 
   async findAllByUser(userId: string): Promise<Link[]> {
@@ -66,17 +73,31 @@ export class LinksService {
   async update(id: string, userId: string, dto: UpdateLinkDto): Promise<Link> {
     const link = await this.findOne(id, userId);
 
+    // Invalidate old cache before updating
+    await this.redisService.invalidateSlug(link.slug);
+
     if (dto.originalUrl !== undefined) link.originalUrl = dto.originalUrl;
     if (dto.title !== undefined) link.title = dto.title;
     if (dto.isActive !== undefined) link.isActive = dto.isActive;
     if (dto.expiresAt !== undefined) link.expiresAt = new Date(dto.expiresAt);
     if (dto.clickLimit !== undefined) link.clickLimit = dto.clickLimit;
 
-    return this.linkRepo.save(link);
+    const saved = await this.linkRepo.save(link);
+
+    // Re-cache only if the link is still active
+    if (saved.isActive) {
+      await this.redisService.cacheSlug(saved.slug, saved.originalUrl);
+    }
+
+    return saved;
   }
 
   async remove(id: string, userId: string): Promise<void> {
     const link = await this.findOne(id, userId);
+
+    // Invalidate cache before deleting
+    await this.redisService.invalidateSlug(link.slug);
+
     await this.linkRepo.remove(link);
   }
 
