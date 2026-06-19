@@ -7,6 +7,7 @@ import {
   Min,
   Matches,
   MaxLength,
+  MinLength,
 } from 'class-validator';
 
 export class CreateLinkDto {
@@ -25,6 +26,11 @@ export class CreateLinkDto {
   @IsOptional()
   @MaxLength(255)
   title?: string;
+
+  @IsString()
+  @IsOptional()
+  @MinLength(6)
+  password?: string;
 
   @IsDateString()
   @IsOptional()

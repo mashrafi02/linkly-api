@@ -7,6 +7,7 @@ import {
   IsInt,
   Min,
   MaxLength,
+  MinLength,
 } from 'class-validator';
 
 export class UpdateLinkDto {
@@ -31,4 +32,13 @@ export class UpdateLinkDto {
   @Min(1)
   @IsOptional()
   clickLimit?: number;
+
+  @IsString()
+  @IsOptional()
+  @MinLength(4)
+  password?: string;
+
+  @IsBoolean()
+  @IsOptional()
+  removePassword?: boolean;
 }

@@ -5,10 +5,11 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import * as bcrypt from 'bcryptjs';
 import { Link } from './link.entity';
 import { CreateLinkDto } from './dto/create-link.dto';
 import { UpdateLinkDto } from './dto/update-link.dto';
-import { RedisService } from '../redis/redis.service';
+import { RedisService, CachedLink } from '../redis/redis.service';
 import { generateSlug } from './utils/generate-slug';
 
 @Injectable()
@@ -34,19 +35,25 @@ export class LinksService {
       slug = await this.generateUniqueSlug();
     }
 
+    // Hash password if provided
+    let passwordHash: string | null = null;
+    if (dto.password) {
+      passwordHash = await bcrypt.hash(dto.password, 10);
+    }
+
     const link = this.linkRepo.create({
       userId,
       slug,
       originalUrl: dto.originalUrl,
       title: dto.title || null,
+      passwordHash,
       expiresAt: dto.expiresAt ? new Date(dto.expiresAt) : null,
       clickLimit: dto.clickLimit || null,
     });
 
     const saved = await this.linkRepo.save(link);
 
-    // Cache slug → URL in Redis
-    await this.redisService.cacheSlug(saved.slug, saved.originalUrl);
+    await this.cacheLinkData(saved);
 
     return saved;
   }
@@ -73,7 +80,6 @@ export class LinksService {
   async update(id: string, userId: string, dto: UpdateLinkDto): Promise<Link> {
     const link = await this.findOne(id, userId);
 
-    // Invalidate old cache before updating
     await this.redisService.invalidateSlug(link.slug);
 
     if (dto.originalUrl !== undefined) link.originalUrl = dto.originalUrl;
@@ -82,11 +88,20 @@ export class LinksService {
     if (dto.expiresAt !== undefined) link.expiresAt = new Date(dto.expiresAt);
     if (dto.clickLimit !== undefined) link.clickLimit = dto.clickLimit;
 
+    // Change password
+    if (dto.password) {
+      link.passwordHash = await bcrypt.hash(dto.password, 10);
+    }
+
+    // Remove password entirely
+    if (dto.removePassword) {
+      link.passwordHash = null;
+    }
+
     const saved = await this.linkRepo.save(link);
 
-    // Re-cache only if the link is still active
     if (saved.isActive) {
-      await this.redisService.cacheSlug(saved.slug, saved.originalUrl);
+      await this.cacheLinkData(saved);
     }
 
     return saved;
@@ -94,11 +109,17 @@ export class LinksService {
 
   async remove(id: string, userId: string): Promise<void> {
     const link = await this.findOne(id, userId);
-
-    // Invalidate cache before deleting
     await this.redisService.invalidateSlug(link.slug);
-
     await this.linkRepo.remove(link);
+  }
+
+  private async cacheLinkData(link: Link): Promise<void> {
+    const cached: CachedLink = {
+      url: link.originalUrl,
+      passwordHash: link.passwordHash,
+      expiresAt: link.expiresAt ? link.expiresAt.toISOString() : null,
+    };
+    await this.redisService.cacheLink(link.slug, cached);
   }
 
   private async generateUniqueSlug(): Promise<string> {
