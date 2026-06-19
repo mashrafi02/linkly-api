@@ -11,6 +11,7 @@ import { CreateLinkDto } from './dto/create-link.dto';
 import { UpdateLinkDto } from './dto/update-link.dto';
 import { RedisService, CachedLink } from '../redis/redis.service';
 import { generateSlug } from './utils/generate-slug';
+import { RESERVED_SLUGS } from './constant/reserved-slugs';
 
 @Injectable()
 export class LinksService {
@@ -24,6 +25,9 @@ export class LinksService {
     let slug: string;
 
     if (dto.customSlug) {
+      if (RESERVED_SLUGS.has(dto.customSlug.toLowerCase())) {
+        throw new ConflictException('This slug is reserved and cannot be used');
+      }
       const existing = await this.linkRepo.findOne({
         where: { slug: dto.customSlug },
       });
@@ -110,6 +114,7 @@ export class LinksService {
   async remove(id: string, userId: string): Promise<void> {
     const link = await this.findOne(id, userId);
     await this.redisService.invalidateSlug(link.slug);
+    await this.redisService.deleteClickCount(link.slug);
     await this.linkRepo.remove(link);
   }
 
@@ -118,6 +123,7 @@ export class LinksService {
       url: link.originalUrl,
       passwordHash: link.passwordHash,
       expiresAt: link.expiresAt ? link.expiresAt.toISOString() : null,
+      clickLimit: link.clickLimit,
     };
     await this.redisService.cacheLink(link.slug, cached);
   }

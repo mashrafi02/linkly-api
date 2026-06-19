@@ -28,42 +28,69 @@ export class RedirectService {
   async resolve(slug: string): Promise<ResolveResult> {
     const linkData = await this.getLinkData(slug);
 
-    // Check expiry — delete the link entirely
+    // Check expiry
     if (linkData.expiresAt) {
       const expiry = new Date(linkData.expiresAt);
       if (expiry < new Date()) {
-        await this.deleteExpiredLink(slug);
+        await this.deleteLink(slug);
         throw new GoneException('This link has expired and has been removed');
       }
     }
 
+    // Check click limit BEFORE incrementing
+    if (linkData.clickLimit) {
+      const currentCount = await this.redisService.getClickCount(slug);
+      if (currentCount >= linkData.clickLimit) {
+        await this.deleteLink(slug);
+        throw new GoneException('This link has reached its click limit and has been removed');
+      }
+    }
+
+    // Check password
     if (linkData.passwordHash) {
       return { url: linkData.url, requiresPassword: true };
     }
 
+    // Increment click count in Redis (fast, no DB hit)
+    await this.redisService.incrementClickCount(slug);
+
     return { url: linkData.url, requiresPassword: false };
   }
 
-  async verifyPassword(slug: string, verifyPassword: VerifyPasswordDto): Promise<string> {
+  async verifyPassword(slug: string, verifyPasswordDto: VerifyPasswordDto): Promise<string> {
     const linkData = await this.getLinkData(slug);
 
+    // Check expiry
     if (linkData.expiresAt) {
       const expiry = new Date(linkData.expiresAt);
       if (expiry < new Date()) {
-        await this.deleteExpiredLink(slug);
+        await this.deleteLink(slug);
         throw new GoneException('This link has expired and has been removed');
       }
     }
 
+    // Check click limit
+    if (linkData.clickLimit) {
+      const currentCount = await this.redisService.getClickCount(slug);
+      if (currentCount >= linkData.clickLimit) {
+        await this.deleteLink(slug);
+        throw new GoneException('This link has reached its click limit and has been removed');
+      }
+    }
+
     if (!linkData.passwordHash) {
+      await this.redisService.incrementClickCount(slug);
       return linkData.url;
     }
 
-    const valid = await bcrypt.compare(verifyPassword.password, linkData.passwordHash);
+    const valid = await bcrypt.compare(verifyPasswordDto.password, linkData.passwordHash);
 
     if (!valid) {
       throw new UnauthorizedException('Wrong password');
     }
+
+    // Increment only after successful password verification
+    await this.redisService.incrementClickCount(slug);
 
     return linkData.url;
   }
@@ -90,6 +117,7 @@ export class RedirectService {
       url: link.originalUrl,
       passwordHash: link.passwordHash,
       expiresAt: link.expiresAt ? link.expiresAt.toISOString() : null,
+      clickLimit: link.clickLimit,
     };
 
     await this.redisService.cacheLink(slug, data);
@@ -97,13 +125,10 @@ export class RedirectService {
     return data;
   }
 
-  private async deleteExpiredLink(slug: string): Promise<void> {
-    // Remove from cache
+  private async deleteLink(slug: string): Promise<void> {
     await this.redisService.invalidateSlug(slug);
-
-    // Remove from database (clicks cascade-delete automatically)
+    await this.redisService.deleteClickCount(slug);
     await this.linkRepo.delete({ slug });
-
-    console.log(`Expired link deleted: ${slug}`);
+    console.log(`Link deleted: ${slug}`);
   }
 }
