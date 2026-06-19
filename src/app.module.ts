@@ -8,6 +8,7 @@ import { LinksModule } from './links/links.module';
 import { ClicksModule } from './clicks/clicks.module';
 import { AuthModule } from './auth/auth.module';
 import { RedirectModule } from './redirect/redirect.module';
+import { AnalyticsModule } from './analytics/analytics.module';
 
 @Module({
   imports: [
@@ -33,6 +34,7 @@ import { RedirectModule } from './redirect/redirect.module';
     ClicksModule,
     AuthModule,
     RedirectModule,
+    AnalyticsModule,
   ],
   controllers: [HealthController],
 })
