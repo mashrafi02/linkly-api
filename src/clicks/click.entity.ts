@@ -21,32 +21,32 @@ export class Click {
   @CreateDateColumn()
   clickedAt: Date;
 
-  @Column({ nullable: true })
-  country: string;
+  @Column({ type: 'varchar', nullable: true })
+  country: string | null;
 
-  @Column({ nullable: true })
-  city: string;
+  @Column({ type: 'varchar', nullable: true })
+  city: string | null;
 
-  @Column({ nullable: true })
-  device: string;
+  @Column({ type: 'varchar', nullable: true })
+  device: string | null;
 
-  @Column({ nullable: true })
-  browser: string;
+  @Column({ type: 'varchar', nullable: true })
+  browser: string | null;
 
-  @Column({ nullable: true })
-  os: string;
+  @Column({ type: 'varchar', nullable: true })
+  os: string | null;
 
-  @Column({ nullable: true })
-  referrer: string;
+  @Column({ type: 'varchar', nullable: true })
+  referrer: string | null;
 
-  @Column({ nullable: true })
-  utmSource: string;
+  @Column({ type: 'varchar', nullable: true })
+  utmSource: string | null;
 
-  @Column({ nullable: true })
-  utmMedium: string;
+  @Column({ type: 'varchar', nullable: true })
+  utmMedium: string | null;
 
-  @Column({ nullable: true })
-  utmCampaign: string;
+  @Column({ type: 'varchar', nullable: true })
+  utmCampaign: string | null;
 
   @ManyToOne(() => Link, (link) => link.clicks, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'linkId' })
