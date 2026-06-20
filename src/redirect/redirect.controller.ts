@@ -31,7 +31,7 @@ export class RedirectController {
 
     this.fireClickEvent(slug, req);
 
-    return res.redirect(301, result.url);
+    return res.redirect(302, result.url);
   }
 
   @Post(':slug/verify')
