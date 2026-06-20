@@ -3,10 +3,18 @@ import type { Request, Response } from 'express';
 import { VerifyPasswordDto } from './dto/verify-password.dto';
 import { ClickEvent } from './interfaces/click-event.interface';
 import { RedirectService } from './rederect.service';
+import { ConfigService } from '@nestjs/config';
 
 @Controller('r')
 export class RedirectController {
-  constructor(private redirectService: RedirectService) {}
+  private frontendUrl: string;
+
+  constructor(
+    private redirectService: RedirectService,
+    private config: ConfigService,
+  ) {
+    this.frontendUrl = this.config.getOrThrow<string>('FRONTEND_URL');
+  }
 
   @Get(':slug')
   async redirect(
@@ -16,11 +24,9 @@ export class RedirectController {
   ) {
     const result = await this.redirectService.resolve(slug);
 
+    // Password protected → send to frontend password page
     if (result.requiresPassword) {
-      return res.status(403).json({
-        requiresPassword: true,
-        slug,
-      });
+      return res.redirect(302, `${this.frontendUrl}/r/${slug}`);
     }
 
     this.fireClickEvent(slug, req);
