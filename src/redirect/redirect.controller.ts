@@ -4,8 +4,10 @@ import { VerifyPasswordDto } from './dto/verify-password.dto';
 import { ClickEvent } from './interfaces/click-event.interface';
 import { RedirectService } from './rederect.service';
 import { ConfigService } from '@nestjs/config';
+import { Throttle } from '@nestjs/throttler';
 
 @Controller('r')
+@Throttle({ default: { ttl: 60000, limit: 200 } })
 export class RedirectController {
   private frontendUrl: string;
 
@@ -35,6 +37,7 @@ export class RedirectController {
   }
 
   @Post(':slug/verify')
+  @Throttle({ default: { ttl: 60000, limit: 10 } })
   async verifyPassword(
     @Param('slug') slug: string,
     @Body() verifyPasswordDto: VerifyPasswordDto,

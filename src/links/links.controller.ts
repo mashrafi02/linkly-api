@@ -19,6 +19,10 @@ import { CurrentUser } from 'src/auth/decorators/current-user.decorator';
 import { QrService } from './qr.service';
 import { QrQueryDto } from './dto/qr-query.dto';
 import type { Response } from 'express';
+import { DataSource } from 'typeorm';
+import { getPlanFeatures } from '../common/constants/plan-features';
+import { getUserPlan } from '../common/helpers/get-user-plan';
+import { ForbiddenException } from '@nestjs/common';
 
 @Controller('links')
 @UseGuards(JwtAuthGuard)
@@ -26,6 +30,7 @@ export class LinksController {
   constructor(
     private linksService: LinksService,
     private qrService: QrService,
+    private dataSource: DataSource,
   ) {}
 
   @Post()
@@ -56,8 +61,17 @@ export class LinksController {
     @Query() query: QrQueryDto,
     @Res() res: Response,
   ) {
-    // Verify link belongs to user
     const link = await this.linksService.findOne(id, user.id);
+
+    // Check format access
+    const plan = await getUserPlan(this.dataSource, user.id);
+    const features = getPlanFeatures(plan);
+
+    if (!features.qrFormats.includes(query.format)) {
+      throw new ForbiddenException(
+        `QR ${query.format.toUpperCase()} format requires a Pro plan or higher.`,
+      );
+    }
 
     const { data, contentType } = await this.qrService.generate(
       link.slug,

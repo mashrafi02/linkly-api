@@ -2,49 +2,60 @@ import {
   Injectable,
   NotFoundException,
   ConflictException,
+  ForbiddenException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { DataSource, Repository } from 'typeorm';
 import * as bcrypt from 'bcryptjs';
 import { Link } from './link.entity';
-import { User } from '../users/user.entity';
 import { CreateLinkDto } from './dto/create-link.dto';
 import { UpdateLinkDto } from './dto/update-link.dto';
 import { RedisService, CachedLink } from '../redis/redis.service';
 import { generateSlug } from './utils/generate-slug';
 import { RESERVED_SLUGS } from './constant/reserved-slugs';
+import { getPlanFeatures } from '../common/constants/plan-features';
+import { getUserPlan } from '../common/helpers/get-user-plan';
 
 @Injectable()
 export class LinksService {
-  constructor(
+    constructor(
     @InjectRepository(Link)
     private linkRepo: Repository<Link>,
-    @InjectRepository(User)
-    private userRepo: Repository<User>,
     private redisService: RedisService,
+    private dataSource: DataSource,
   ) {}
 
-  // Plan limits
-  private readonly PLAN_LIMITS: Record<string, number> = {
-    free: 20,
-    pro: Infinity,
-    business: Infinity,
-  };
-
   async create(userId: string, dto: CreateLinkDto): Promise<Link> {
-    // Check plan limits
-    const linkCount = await this.linkRepo.count({ where: { userId } });
-    const user = await this.userRepo.findOne({ where: { id: userId } });
-    const limit = this.PLAN_LIMITS[user?.plan || 'free'] ?? 20;
+    const plan = await getUserPlan(this.dataSource, userId);
+    const features = getPlanFeatures(plan);
     let slug: string;
 
-    if (linkCount >= limit) {
-      throw new ConflictException(
-        `You've reached the ${limit}-link limit on your ${user?.plan || 'free'} plan. Upgrade to create more links.`,
+    // Check link count limit
+    const linkCount = await this.linkRepo.count({ where: { userId } });
+    if (linkCount >= features.maxLinks) {
+      throw new ForbiddenException(
+        `You've reached the ${features.maxLinks}-link limit on your ${plan} plan. Upgrade to create more.`,
       );
     }
 
-    // ... rest of existing create method
+    // Check feature access
+    if (dto.password && !features.passwordProtection) {
+      throw new ForbiddenException(
+        'Password-protected links require a Pro plan or higher.',
+      );
+    }
+
+    if (dto.expiresAt && !features.linkExpiry) {
+      throw new ForbiddenException(
+        'Link expiry requires a Pro plan or higher.',
+      );
+    }
+
+    if (dto.clickLimit && !features.clickLimits) {
+      throw new ForbiddenException(
+        'Click limits require a Pro plan or higher.',
+      );
+    }
 
     if (dto.customSlug) {
       if (RESERVED_SLUGS.has(dto.customSlug.toLowerCase())) {

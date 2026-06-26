@@ -1,9 +1,11 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, DataSource } from 'typeorm';
 import { Click } from '../clicks/click.entity';
 import { Link } from '../links/link.entity';
 import { User } from '../users/user.entity';
+import { getPlanFeatures } from '../common/constants/plan-features';
+import { getUserPlan } from '../common/helpers/get-user-plan';
 
 export interface TotalRow {
   total: number;
@@ -28,6 +30,7 @@ export class AnalyticsService {
     private linkRepo: Repository<Link>,
     @InjectRepository(User)
     private userRepo: Repository<User>,
+    private dataSource: DataSource,
   ) {}
 
   async getStats(linkId: string, userId: string, from: Date, to: Date) {
@@ -40,12 +43,20 @@ export class AnalyticsService {
       throw new NotFoundException('Link not found');
     }
 
-    // Free plan: limit analytics to last 7 days
-    const user = await this.userRepo.findOne({ where: { id: userId } });
-    if (user?.plan === 'free') {
-      const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
-      if (from < sevenDaysAgo) {
-        from = sevenDaysAgo;
+    if (!link) {
+      throw new NotFoundException('Link not found');
+    }
+
+    // Enforce analytics retention by plan
+    const plan = await getUserPlan(this.dataSource, userId);
+    const features = getPlanFeatures(plan);
+
+    if (features.analyticsRetentionDays !== Infinity) {
+      const earliest = new Date(
+        Date.now() - features.analyticsRetentionDays * 24 * 60 * 60 * 1000,
+      );
+      if (from < earliest) {
+        from = earliest;
       }
     }
 

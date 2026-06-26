@@ -3,8 +3,10 @@ import { ConfigService } from '@nestjs/config';
 import type { Request, Response } from 'express';
 import Stripe from 'stripe';
 import { BillingService } from './billing.service';
+import { SkipThrottle } from '@nestjs/throttler';
 
 @Controller('billing/webhook')
+@SkipThrottle()
 export class StripeWebhookController {
   private stripe: Stripe;
   private webhookSecret: string;
@@ -26,10 +28,11 @@ export class StripeWebhookController {
     @Headers('stripe-signature') signature: string,
   ) {
     let event: Stripe.Event;
+    const payload = req.body as Buffer;
 
     try {
       event = this.stripe.webhooks.constructEvent(
-        req.body,
+        payload,
         signature,
         this.webhookSecret,
       );
