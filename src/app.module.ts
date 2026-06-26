@@ -10,6 +10,7 @@ import { AuthModule } from './auth/auth.module';
 import { RedirectModule } from './redirect/redirect.module';
 import { AnalyticsModule } from './analytics/analytics.module';
 import { ScheduleModule } from '@nestjs/schedule';
+import { BillingModule } from './billing/billing.module';
 
 @Module({
   imports: [
@@ -37,6 +38,7 @@ import { ScheduleModule } from '@nestjs/schedule';
     AuthModule,
     RedirectModule,
     AnalyticsModule,
+    BillingModule
   ],
   controllers: [HealthController],
 })

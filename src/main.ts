@@ -1,11 +1,13 @@
 import { NestFactory } from '@nestjs/core';
-import { AppModule } from './app.module';
 import { ValidationPipe } from '@nestjs/common';
-
-const PORT = parseInt(process.env.PORT ?? '4000', 10);
+import * as express from 'express';
+import { AppModule } from './app.module';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
+
+  // Raw body for Stripe webhooks (must be before global pipes)
+  app.use('/billing/webhook', express.raw({ type: 'application/json' }));
 
   app.useGlobalPipes(
     new ValidationPipe({
@@ -20,6 +22,8 @@ async function bootstrap() {
     credentials: true,
   });
 
-  await app.listen(PORT);
+  await app.listen(process.env.PORT ?? 4000);
+  console.log(`API running on http://localhost:${process.env.PORT ?? 4000}`);
 }
+
 void bootstrap();

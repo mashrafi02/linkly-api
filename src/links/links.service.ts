@@ -7,6 +7,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import * as bcrypt from 'bcryptjs';
 import { Link } from './link.entity';
+import { User } from '../users/user.entity';
 import { CreateLinkDto } from './dto/create-link.dto';
 import { UpdateLinkDto } from './dto/update-link.dto';
 import { RedisService, CachedLink } from '../redis/redis.service';
@@ -18,11 +19,32 @@ export class LinksService {
   constructor(
     @InjectRepository(Link)
     private linkRepo: Repository<Link>,
+    @InjectRepository(User)
+    private userRepo: Repository<User>,
     private redisService: RedisService,
   ) {}
 
+  // Plan limits
+  private readonly PLAN_LIMITS: Record<string, number> = {
+    free: 20,
+    pro: Infinity,
+    business: Infinity,
+  };
+
   async create(userId: string, dto: CreateLinkDto): Promise<Link> {
+    // Check plan limits
+    const linkCount = await this.linkRepo.count({ where: { userId } });
+    const user = await this.userRepo.findOne({ where: { id: userId } });
+    const limit = this.PLAN_LIMITS[user?.plan || 'free'] ?? 20;
     let slug: string;
+
+    if (linkCount >= limit) {
+      throw new ConflictException(
+        `You've reached the ${limit}-link limit on your ${user?.plan || 'free'} plan. Upgrade to create more links.`,
+      );
+    }
+
+    // ... rest of existing create method
 
     if (dto.customSlug) {
       if (RESERVED_SLUGS.has(dto.customSlug.toLowerCase())) {
