@@ -1,0 +1,67 @@
+databases:
+  - name: linkly-postgres
+    plan: free
+    databaseName: linkly-postgres
+    user: mashrafi
+
+services:
+  - type: redis
+    name: linkly-redis
+    plan: free
+    ipAllowList: []
+
+  - type: web
+    name: linkly-api
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: starter
+    region: oregon
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 4000
+      - key: DATABASE_HOST
+        fromDatabase:
+          name: linkly-postgres
+          property: host
+      - key: DATABASE_PORT
+        fromDatabase:
+          name: linkly-postgres
+          property: port
+      - key: DATABASE_USER
+        fromDatabase:
+          name: linkly-postgres
+          property: user
+      - key: DATABASE_PASSWORD
+        fromDatabase:
+          name: linkly-postgres
+          property: password
+      - key: DATABASE_NAME
+        fromDatabase:
+          name: linkly-postgres
+          property: database
+      - key: REDIS_HOST
+        fromService:
+          type: redis
+          name: linkly-redis
+          property: host
+      - key: REDIS_PORT
+        fromService:
+          type: redis
+          name: linkly-redis
+          property: port
+      - key: JWT_SECRET
+        generateValue: true
+      - key: FRONTEND_URL
+        sync: false
+      - key: BASE_URL
+        sync: false
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+      - key: STRIPE_PRO_PRICE_ID
+        sync: false
+      - key: STRIPE_BUSINESS_PRICE_ID
+        sync: false
