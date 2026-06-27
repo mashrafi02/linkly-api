@@ -1,7 +1,7 @@
 databases:
   - name: linkly-postgres
     plan: free
-    databaseName: linkly-postgres
+    databaseName: linkly
     user: mashrafi
 
 services:
