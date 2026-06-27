@@ -26,12 +26,17 @@ export class ClickWorkerService implements OnModuleInit, OnModuleDestroy {
     @Inject(REDIS_CLIENT) private redis: Redis,
   ) {}
 
+  // onModuleInit() {
+  //   // Clone the connection config for a dedicated blocking connection
+  //   const options = this.redis.options;
+  //   this.workerRedis = new Redis({
+  //     host: options.host,
+  //     port: options.port,
+  //   });
   onModuleInit() {
-    // Clone the connection config for a dedicated blocking connection
-    const options = this.redis.options;
-    this.workerRedis = new Redis({
-      host: options.host,
-      port: options.port,
+    // Dedicated blocking connection using the same URL
+    this.workerRedis = new Redis(process.env.REDIS_URL!, {
+      tls: process.env.REDIS_URL?.startsWith('rediss://') ? {} : undefined,
     });
 
     this.running = true;

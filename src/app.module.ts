@@ -34,11 +34,8 @@ import { ThrottleBehindProxyGuard } from './common/guards/throttle-behind-proxy.
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
         type: 'postgres',
-        host: config.get('DATABASE_HOST'),
-        port: config.get<number>('DATABASE_PORT'),
-        username: config.get('DATABASE_USER'),
-        password: config.get('DATABASE_PASSWORD'),
-        database: config.get('DATABASE_NAME'),
+        url: config.get('DATABASE_URL'),
+        ssl: { rejectUnauthorized: false },
         autoLoadEntities: true,
         synchronize: config.get('NODE_ENV') !== 'production',
         migrationsRun: config.get('NODE_ENV') === 'production',
